@@ -29,6 +29,14 @@ pub enum Error {
 impl<T> CircularBuffer<T> {
     /// Make a new circular buffer.
     pub fn new(cap: usize) -> Self {
+        // We start with no backing store in the buffer,
+        // since there's no good way to initialize it.
+        // We will lazily increase the backing store as
+        // we write into the buffer.
+        // 
+        // The cap can thus be very large without extra
+        // cost: the buffer will only grow as more elements
+        // are inserted than removed.
         let buffer = Vec::with_capacity(cap);
         Self { buffer, len: 0, tail: 0, cap }
     }
@@ -39,6 +47,10 @@ impl<T> CircularBuffer<T> {
         if self.len == self.cap {
             return Err(Error::FullBuffer);
         }
+
+        // If the tail is currently pointing just past the
+        // end of the buffer, we need to grow the buffer as
+        // we store the element.
         let nbuf = self.buffer.len();
         if nbuf > self.tail {
             self.buffer[self.tail] = element;
@@ -47,6 +59,7 @@ impl<T> CircularBuffer<T> {
         } else {
             panic!("internal error: insert after buffer");
         }
+
         self.len += 1;
         self.tail = (self.tail + 1) % self.cap;
         Ok(())
