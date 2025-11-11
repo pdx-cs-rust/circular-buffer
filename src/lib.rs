@@ -1,17 +1,18 @@
 /// A circular buffer.
 // Assume the buffer capacity is `c`.
-// `tail` indicates the location in which the next element can be inserted.
+// `head` indicates the location from which the next element can be extracted.
 // `len` is the number of elements in the buffer.
-// The (implied) head is `(tail + len) % c` (wrapping around).
+// The (implied) tail is `(head + len) % c` (wrapping around).
 pub struct CircularBuffer<T> {
     /// The `buffer` has some capacity and current length.
     /// When inserting, it is important to check that the
     /// current length is sufficient.
     buffer: Vec<Option<T>>,
-    /// Position of the tail. Points to the next "empty" location
-    /// that can be inserted into. Buffer is full when length == capacity.
-    tail: usize,
+    /// Position of the head. Points to the current location
+    /// that can be extracted from.
+    head: usize,
     /// Number of elements currently held in the buffer.
+    /// Buffer is full when length == capacity.
     len: usize,
     /// Capacity of the buffer.
     cap: usize,
@@ -38,7 +39,7 @@ impl<T> CircularBuffer<T> {
         // cost: the buffer will only grow as more elements
         // are inserted than removed.
         let buffer = Vec::with_capacity(cap);
-        Self { buffer, len: 0, tail: 0, cap }
+        Self { buffer, len: 0, head: 0, cap }
     }
 
     /// Insert an element into the buffer if possible.
@@ -52,16 +53,17 @@ impl<T> CircularBuffer<T> {
         // end of the buffer, we need to grow the buffer as
         // we store the element.
         let nbuf = self.buffer.len();
-        if nbuf > self.tail {
-            self.buffer[self.tail] = Some(element);
-        } else if nbuf == self.tail {
+        let tail = (self.head + self.len) % self.cap;
+        if nbuf > tail {
+            assert!(self.buffer[tail].is_none());
+            self.buffer[tail] = Some(element);
+        } else if nbuf == tail {
             self.buffer.push(Some(element));
         } else {
             panic!("internal error: insert after buffer");
         }
 
         self.len += 1;
-        self.tail = (self.tail + 1) % self.cap;
         Ok(())
     }
 
@@ -72,12 +74,9 @@ impl<T> CircularBuffer<T> {
             return Err(Error::EmptyBuffer);
         }
 
-        let head = (self.tail + self.len) % self.cap;
-        // XXX Vec remove is o(n) where n is
-        // the number of elements after the head
-        // currently in the buffer. This could be
-        // a lot.
-        let result = self.buffer[head].take().unwrap();
+        assert!(self.buffer[self.head].is_some());
+        let result = self.buffer[self.head].take().unwrap();
+        self.head = (self.head + 1) % self.cap;
         self.len -= 1;
         Ok(result)
     }
@@ -85,7 +84,7 @@ impl<T> CircularBuffer<T> {
     /// Make the circular buffer empty.
     pub fn clear(&mut self) {
         self.len = 0;
-        self.tail = 0;
+        self.head = 0;
         self.buffer.clear();
     }
 
@@ -96,8 +95,9 @@ impl<T> CircularBuffer<T> {
         if self.len < self.cap {
             self.write(element).unwrap();
         } else {
-            self.buffer[self.tail] = Some(element);
-            self.tail = (self.tail + 1) % self.cap;
+            let tail = (self.head + self.len) % self.cap;
+            self.buffer[tail] = Some(element);
+            self.head = (self.head + 1) % self.cap;
         }
     }
 }
