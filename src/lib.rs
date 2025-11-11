@@ -65,24 +65,38 @@ impl<T> CircularBuffer<T> {
         Ok(())
     }
 
+    /// Remove an element from the buffer if possible.
+    /// Return an error if empty.
     pub fn read(&mut self) -> Result<T, Error> {
         if self.len == 0 {
             return Err(Error::EmptyBuffer);
         }
 
         let head = (self.tail + self.len) % self.cap;
-        let result = self.buffer[head];
+        // XXX Vec remove is o(n) where n is
+        // the number of elements after the head
+        // currently in the buffer. This could be
+        // a lot.
+        let result = self.buffer.remove(head);
         self.len -= 1;
         Ok(result)
     }
 
+    /// Make the circular buffer empty.
     pub fn clear(&mut self) {
-        todo!("Clear the CircularBuffer.");
+        self.len = 0;
+        self.tail = 0;
     }
 
-    pub fn overwrite(&mut self, _element: T) {
-        todo!(
-            "Write the passed element to the CircularBuffer, overwriting the existing elements if CircularBuffer is full."
-        );
+    /// Write the passed element to the CircularBuffer,
+    /// overwriting the existing elements if CircularBuffer
+    /// is full.
+    pub fn overwrite(&mut self, element: T) {
+        if self.len < self.cap {
+            self.write(element).unwrap();
+        } else {
+            self.buffer[self.tail] = element;
+            self.tail = (self.tail + 1) % self.cap;
+        }
     }
 }
