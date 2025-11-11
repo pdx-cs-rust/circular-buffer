@@ -7,7 +7,7 @@ pub struct CircularBuffer<T> {
     /// The `buffer` has some capacity and current length.
     /// When inserting, it is important to check that the
     /// current length is sufficient.
-    buffer: Vec<T>,
+    buffer: Vec<Option<T>>,
     /// Position of the tail. Points to the next "empty" location
     /// that can be inserted into. Buffer is full when length == capacity.
     tail: usize,
@@ -53,9 +53,9 @@ impl<T> CircularBuffer<T> {
         // we store the element.
         let nbuf = self.buffer.len();
         if nbuf > self.tail {
-            self.buffer[self.tail] = element;
+            self.buffer[self.tail] = Some(element);
         } else if nbuf == self.tail {
-            self.buffer.push(element);
+            self.buffer.push(Some(element));
         } else {
             panic!("internal error: insert after buffer");
         }
@@ -68,7 +68,7 @@ impl<T> CircularBuffer<T> {
     /// Remove an element from the buffer if possible.
     /// Return an error if empty.
     pub fn read(&mut self) -> Result<T, Error> {
-        if self.len == 0 {
+        if self.len == 0 || self.cap == 0 {
             return Err(Error::EmptyBuffer);
         }
 
@@ -77,7 +77,7 @@ impl<T> CircularBuffer<T> {
         // the number of elements after the head
         // currently in the buffer. This could be
         // a lot.
-        let result = self.buffer.remove(head);
+        let result = self.buffer[head].take().unwrap();
         self.len -= 1;
         Ok(result)
     }
@@ -86,6 +86,7 @@ impl<T> CircularBuffer<T> {
     pub fn clear(&mut self) {
         self.len = 0;
         self.tail = 0;
+        self.buffer.clear();
     }
 
     /// Write the passed element to the CircularBuffer,
@@ -95,7 +96,7 @@ impl<T> CircularBuffer<T> {
         if self.len < self.cap {
             self.write(element).unwrap();
         } else {
-            self.buffer[self.tail] = element;
+            self.buffer[self.tail] = Some(element);
             self.tail = (self.tail + 1) % self.cap;
         }
     }
