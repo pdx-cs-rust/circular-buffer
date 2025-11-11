@@ -2,14 +2,14 @@
 // Assume the buffer capacity is `c`.
 // `tail` indicates the location in which the next element can be inserted.
 // `len` is the number of elements in the buffer.
-// The (implied) head is `tail + len` (wrapping around).
+// The (implied) head is `(tail + len) % c` (wrapping around).
 pub struct CircularBuffer<T> {
     /// The `buffer` has some capacity and current length.
     /// When inserting, it is important to check that the
     /// current length is sufficient.
     buffer: Vec<T>,
     /// Position of the tail. Points to the next "empty" location
-    /// that can be inserted into. Not valid when length == capacity.
+    /// that can be inserted into. Buffer is full when length == capacity.
     tail: usize,
     /// Number of elements currently held in the buffer.
     len: usize,
@@ -66,9 +66,14 @@ impl<T> CircularBuffer<T> {
     }
 
     pub fn read(&mut self) -> Result<T, Error> {
-        todo!(
-            "Read the oldest element from the CircularBuffer or return EmptyBuffer error if CircularBuffer is empty."
-        );
+        if self.len == 0 {
+            return Err(Error::EmptyBuffer);
+        }
+
+        let head = (self.tail + self.len) % self.cap;
+        let result = self.buffer[head];
+        self.len -= 1;
+        Ok(result)
     }
 
     pub fn clear(&mut self) {
